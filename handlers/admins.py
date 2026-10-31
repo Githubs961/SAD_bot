@@ -114,6 +114,118 @@ async def db_check(message: Message):
 
 
 
+# ====================== ВЫГРУЗКА РЕФЕРАЛОВ ======================
+
+@router.message(Command("ref"), admin_filter)
+async def referrals_db(message: Message):
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        # Получаем всех рефералов
+        cursor.execute("""
+            SELECT
+                id,
+                referred_id,
+                referrer_id,
+                created_at,
+                rewarded
+            FROM referrals
+            ORDER BY created_at DESC
+        """)
+        referrals = cursor.fetchall()
+
+        # Общая статистика
+        cursor.execute("""
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN rewarded = 1 THEN 1 ELSE 0 END) AS rewarded,
+                SUM(CASE WHEN rewarded = 0 THEN 1 ELSE 0 END) AS pending
+            FROM referrals
+        """)
+        stats = cursor.fetchone()
+
+        # Статистика по каждому приглашающему
+        cursor.execute("""
+            SELECT
+                referrer_id,
+                COUNT(*) AS total,
+                SUM(CASE WHEN rewarded = 1 THEN 1 ELSE 0 END) AS rewarded
+            FROM referrals
+            GROUP BY referrer_id
+            ORDER BY total DESC
+        """)
+        referrer_stats = cursor.fetchall()
+
+    finally:
+        conn.close()
+
+    # Общая статистика
+    total = stats["total"] or 0
+    rewarded = stats["rewarded"] or 0
+    pending = stats["pending"] or 0
+
+    stats_text = (
+        "🎁 <b>Статистика реферальной программы SAD Network</b>\n\n"
+        f"👥 Всего приглашено: <b>{total}</b>\n"
+        f"✅ Наград начислено: <b>{rewarded}</b>\n"
+        f"⏳ Ожидают оплаты: <b>{pending}</b>\n\n"
+        "📊 <b>Топ приглашающих:</b>\n"
+    )
+
+    for stat in referrer_stats[:10]:
+        stats_text += (
+            f"\n👤 <code>{stat['referrer_id']}</code>\n"
+            f"├ Приглашено: {stat['total']}\n"
+            f"└ Наград: {stat['rewarded'] or 0}\n"
+        )
+
+    stats_text += (
+        f"\n📅 Выгрузка: {datetime.now().strftime('%d.%m.%Y %H:%M:%S')}\n"
+        "📁 Файл можно открыть в Excel или Google Sheets"
+    )
+
+    # Формируем CSV
+    output = io.StringIO()
+    writer = csv.writer(output, delimiter=";")
+
+    writer.writerow([
+        "ID записи",
+        "ID приглашённого",
+        "ID пригласившего",
+        "Дата приглашения",
+        "Статус награды"
+    ])
+
+    for ref in referrals:
+        writer.writerow([
+            ref["id"],
+            ref["referred_id"],
+            ref["referrer_id"],
+            ref["created_at"],
+            "Начислена" if ref["rewarded"] == 1 else "Ожидает"
+        ])
+
+    # Создаём файл
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    csv_bytes = output.getvalue().encode("utf-8-sig")
+
+    file = BufferedInputFile(
+        csv_bytes,
+        filename=f"referrals_{timestamp}.csv"
+    )
+
+    # Отправляем статистику и CSV администратору
+    await message.answer_document(
+        document=file,
+        caption=stats_text,
+        parse_mode="HTML"
+    )
+
+
+
 
 # Отправка сообщения всем пользователям
 @router.message(Command("message"), admin_filter)

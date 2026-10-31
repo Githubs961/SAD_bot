@@ -317,21 +317,21 @@ async def process_referral_reward(referred_id: int, bot: Bot = None) -> bool:
                     )
                 except Exception as e:
                     print(f"❌ Ошибка уведомления реферера {referrer_id}: {e}")  # пользователь мог заблокировать бота
-                    # === Уведомляем администратора ===
-                    try:
-                        await bot.send_message(
-                            chat_id=ADMIN_ID,
-                            text=(
-                                "💰 <b>Новая реферальная оплата SAD Network!</b>\n\n"
-                                f"👤 <b>Пригласивший:</b> <code>{referrer_id}</code>\n"
-                                f"🆕 <b>Новый пользователь:</b> <code>{referred_id}</code>\n\n"
-                                "🎁 <b>Начислено:</b> +15 дней рефереру\n"
-                                "✅ <b>Статус:</b> награда успешно выдана"
-                            ),
-                            parse_mode="HTML"
-                        )
-                    except Exception as e:
-                        print(f"❌ Ошибка уведомления администратора: {e}")
+                # === Уведомляем администратора ===
+                try:
+                    await bot.send_message(
+                        chat_id=ADMIN_ID,
+                        text=(
+                            "💰 <b>Новая реферальная оплата SAD Network!</b>\n\n"
+                            f"👤 <b>Пригласивший:</b> <code>{referrer_id}</code>\n"
+                            f"🆕 <b>Новый пользователь:</b> <code>{referred_id}</code>\n\n"
+                            "🎁 <b>Начислено:</b> +15 дней рефереру\n"
+                            "✅ <b>Статус:</b> награда успешно выдана"
+                        ),
+                        parse_mode="HTML"
+                    )
+                except Exception as e:
+                    print(f"❌ Ошибка уведомления администратора: {e}")
             print(f"✅ Реферальная награда выдана: {referrer_id} (+15 дней)")
             return True
 
