@@ -5,8 +5,7 @@ from pathlib import Path
 
 from aiogram import Bot
 
-from lexicon.lexicon import PAY_STARS
-
+ADMIN_ID = 758504107
 
 DB_PATH = Path("bot_database.db")
 
@@ -316,9 +315,23 @@ async def process_referral_reward(referred_id: int, bot: Bot = None) -> bool:
                              "Вам начислено +15 дней к подписке!",
                         parse_mode="HTML"
                     )
-                except:
-                    pass  # пользователь мог заблокировать бота
-
+                except Exception as e:
+                    print(f"❌ Ошибка уведомления реферера {referrer_id}: {e}")  # пользователь мог заблокировать бота
+                    # === Уведомляем администратора ===
+                    try:
+                        await bot.send_message(
+                            chat_id=ADMIN_ID,
+                            text=(
+                                "💰 <b>Новая реферальная оплата SAD Network!</b>\n\n"
+                                f"👤 <b>Пригласивший:</b> <code>{referrer_id}</code>\n"
+                                f"🆕 <b>Новый пользователь:</b> <code>{referred_id}</code>\n\n"
+                                "🎁 <b>Начислено:</b> +15 дней рефереру\n"
+                                "✅ <b>Статус:</b> награда успешно выдана"
+                            ),
+                            parse_mode="HTML"
+                        )
+                    except Exception as e:
+                        print(f"❌ Ошибка уведомления администратора: {e}")
             print(f"✅ Реферальная награда выдана: {referrer_id} (+15 дней)")
             return True
 
