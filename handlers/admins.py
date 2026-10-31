@@ -1,6 +1,6 @@
 import asyncio
-
-from dotenv import load_dotenv
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from aiogram.filters import BaseFilter, Command
 from aiogram.types import Message, BufferedInputFile
 import os
@@ -19,7 +19,29 @@ class AdminFilter(BaseFilter):
         return str(message.from_user.id) in IDS
 
 # Объект фильтра
-admin_filter = AdminFilter()
+admin_filter = AdminFilter() #Проверка на Админа
+
+
+#Функция для первевода на МСК время
+def format_moscow_time(date_string):
+    if not date_string:
+        return ""
+
+    try:
+        # Читаем дату из SQLite
+        dt = datetime.fromisoformat(date_string)
+
+        # Если дата без часового пояса — считаем её UTC
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+
+        # Переводим в московское время
+        dt = dt.astimezone(ZoneInfo("Europe/Moscow"))
+
+        return dt.strftime("%d.%m.%Y %H:%M:%S")
+
+    except (ValueError, TypeError):
+        return date_string
 
 
 
@@ -71,7 +93,7 @@ async def db_check(message: Message):
             currency_name = "XTR" if currency == "XTR" else "₽" if currency == "RUB" else currency
             stats_text += f"└ {currency_name}: {amount} ({count} платежей)\n"
 
-    stats_text += f"\n📅 Выгрузка: {datetime.now().strftime('%d.%m.%Y %H:%M:%S')}\n\n"
+    stats_text += f"\n📅 Выгрузка: {datetime.now(ZoneInfo('Europe/Moscow')).strftime('%d.%m.%Y %H:%M:%S')}\n\n"
     stats_text += f"📁 Файл можно открыть в Excel или Google Sheets"
 
     # Создаем CSV файл
@@ -95,13 +117,13 @@ async def db_check(message: Message):
             p['plan_key'],
             p['amount'],
             p['currency'],
-            p['created_at'],
-            p['processed_at'] or '',
+            format_moscow_time(p['created_at']),
+            format_moscow_time(p['processed_at']),
             p['redirect'] or ''
         ])
 
     # Формируем файл
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now(ZoneInfo("Europe/Moscow")).strftime("%Y%m%d_%H%M%S")
     csv_bytes = output.getvalue().encode('utf-8-sig')
     file = BufferedInputFile(csv_bytes, filename=f"payments_{timestamp}.csv")
 
@@ -182,7 +204,7 @@ async def referrals_db(message: Message):
         )
 
     stats_text += (
-        f"\n📅 Выгрузка: {datetime.now().strftime('%d.%m.%Y %H:%M:%S')}\n"
+        f"\n📅 Выгрузка: {datetime.now(ZoneInfo('Europe/Moscow')).strftime('%d.%m.%Y %H:%M:%S')}\n"
         "📁 Файл можно открыть в Excel или Google Sheets"
     )
 
@@ -203,12 +225,12 @@ async def referrals_db(message: Message):
             ref["id"],
             ref["referred_id"],
             ref["referrer_id"],
-            ref["created_at"],
+            format_moscow_time(ref['created_at']),
             "Начислена" if ref["rewarded"] == 1 else "Ожидает"
         ])
 
     # Создаём файл
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now(ZoneInfo("Europe/Moscow")).strftime("%Y%m%d_%H%M%S")
 
     csv_bytes = output.getvalue().encode("utf-8-sig")
 
