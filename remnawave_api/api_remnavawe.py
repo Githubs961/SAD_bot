@@ -372,8 +372,6 @@ async def delete_user_device(telegram_id: str, user_uuid: str, hwid: str) -> boo
 
 
 
-
-
 #для тестирования
 async def main():
  # Fetch all users

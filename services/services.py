@@ -350,14 +350,26 @@ async def subscription_notify_worker(bot: Bot):
     while True:
         try:
             print("📨 Проверка подписок...")
-            users_response = await remnawave.users.get_all_users()
-            users = getattr(users_response, "users", []) or []
-            print(f"Всего пользователей: {len(users)}")
+
+            all_users = []
+            start = 0
+            size = 100
+
+            while True:
+                response = await remnawave.users.get_all_users(start=start, size=size)
+                users = response.users or []
+                all_users.extend(users)
+
+                print(f"Получено {len(users)} (всего собрано {len(all_users)} из {response.total})")
+
+                if len(all_users) >= response.total or len(users) == 0:
+                    break
+                start += size
 
             now = datetime.now(timezone.utc)
             matched = 0
 
-            for i, user in enumerate(users):
+            for user in all_users:
                 try:
                     telegram_id = getattr(user, "telegram_id", None)
                     expire_at = getattr(user, "expire_at", None)
@@ -366,17 +378,12 @@ async def subscription_notify_worker(bot: Bot):
                     if not telegram_id or not expire_at or status != "ACTIVE":
                         continue
 
-                    # Приводим expire_at к UTC aware
                     if expire_at.tzinfo is None:
                         expire_at = expire_at.replace(tzinfo=timezone.utc)
                     else:
                         expire_at = expire_at.astimezone(timezone.utc)
 
                     remaining = expire_at - now
-
-                    # Логируем первых 5 подходящих по статусу для отладки
-                    if i < 5 or (timedelta(hours=0) < remaining <= timedelta(days=3)):
-                        print(f"[DEBUG] tg={telegram_id} status={status} expire={expire_at} remaining={remaining}")
 
                     if timedelta(0) < remaining <= timedelta(days=2):
                         matched += 1
