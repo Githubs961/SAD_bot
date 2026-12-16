@@ -350,49 +350,57 @@ async def subscription_notify_worker(bot: Bot):
     while True:
         try:
             print("📨 Проверка подписок...")
+            users_response = await remnawave.users.get_all_users()
+            users = getattr(users_response, "users", []) or []
+            print(f"Всего пользователей: {len(users)}")
 
-            users = await remnawave.users.get_all_users()
+            now = datetime.now(timezone.utc)
+            matched = 0
 
-            for user in users.users:
-
+            for i, user in enumerate(users):
                 try:
-                    if not user.telegram_id:
+                    telegram_id = getattr(user, "telegram_id", None)
+                    expire_at = getattr(user, "expire_at", None)
+                    status = getattr(user, "status", None)
+
+                    if not telegram_id or not expire_at or status != "ACTIVE":
                         continue
 
-                    if not user.expire_at:
-                        continue
+                    # Приводим expire_at к UTC aware
+                    if expire_at.tzinfo is None:
+                        expire_at = expire_at.replace(tzinfo=timezone.utc)
+                    else:
+                        expire_at = expire_at.astimezone(timezone.utc)
 
-                    if user.status != "ACTIVE":
-                        continue
+                    remaining = expire_at - now
 
-                    remaining = user.expire_at - datetime.now(timezone.utc)
+                    # Логируем первых 5 подходящих по статусу для отладки
+                    if i < 5 or (timedelta(hours=0) < remaining <= timedelta(days=3)):
+                        print(f"[DEBUG] tg={telegram_id} status={status} expire={expire_at} remaining={remaining}")
 
-                    # меньше 2 дней
                     if timedelta(0) < remaining <= timedelta(days=2):
-
+                        matched += 1
                         days_left = remaining.days
                         hours_left = remaining.seconds // 3600
 
                         await bot.send_message(
-                            chat_id=int(user.telegram_id),
-                            text=
-                            f"⚠️ Ваша подписка скоро закончится\n\n"
-                            f"⏳ Осталось: {days_left} дн. {hours_left} ч.\n\n"
-                            f"Продлите доступ заранее и оставайтесь на связи."
+                            chat_id=int(telegram_id),
+                            text=(
+                                "⚠️ Ваша подписка скоро закончится\n\n"
+                                f"⏳ Осталось: {days_left} дн. {hours_left} ч.\n\n"
+                                "Продлите доступ заранее и оставайтесь на связи."
+                            )
                         )
-
-                        print(
-                            f"📨 Уведомление отправлено "
-                            f"{user.telegram_id}"
-                        )
+                        print(f"📨 Уведомление отправлено → {telegram_id}")
 
                 except Exception as e:
-                    print(f"notify user error: {e}")
+                    print(f"❌ Ошибка по пользователю {getattr(user, 'telegram_id', '?')}: {type(e).__name__}: {e}")
+
+            print(f"✅ Проверка завершена. Подходящих: {matched}")
 
         except Exception as e:
-            print(f"subscription_notify_worker error: {e}")
+            print(f"💥 Ошибка воркера: {type(e).__name__}: {e}")
 
-        # каждые 24 часа
         await asyncio.sleep(86400)
 
 
